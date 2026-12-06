@@ -10,6 +10,9 @@ const PORT = process.env.PORT || 8080;
 const ROOM_TTL_MS = 30 * 60 * 1000;
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';           // 32 symbols, no 0/O/1/I
 const rooms = new Map();                                    // code -> room
+const devices = new Map();                                  // installationId -> registered device
+let nextDeviceNumber = 1;
+const DEVICE_OFFLINE_MS = 75 * 1000;
 const fails = new Map();                                    // ip -> [timestamps of wrong codes]
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/style.css': ['style.css', 'text/css; charset=utf-8'] };
@@ -62,7 +65,38 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" });
       return res.end(body);
     }
-    if (req.method === 'GET' && url.pathname === '/health') return send(res, 200, { ok: true, rooms: rooms.size });
+    if (req.method === 'GET' && url.pathname === '/health') return send(res, 200, { ok: true, rooms: rooms.size, devices: devices.size });
+
+    // Device directory: registration/heartbeat only. It does not grant screen or control access.
+    if (req.method === 'GET' && url.pathname === '/api/devices') {
+      const now = Date.now();
+      const list = [...devices.values()].sort((a, b) => a.number - b.number).map(d => ({
+        name: d.name, online: now - d.lastSeen <= DEVICE_OFFLINE_MS,
+        lastSeen: d.lastSeen
+      }));
+      return send(res, 200, { devices: list });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/devices/register') {
+      const body = await readBody(req);
+      const id = String(body.installationId || '').trim();
+      if (!/^[a-f0-9-]{16,64}$/i.test(id)) return send(res, 400, { error: 'invalid installation id' });
+      let d = devices.get(id);
+      const supplied = req.headers['x-device-token'] || '';
+      if (d && !tokenEq(d.token, supplied)) return send(res, 403, { error: 'device registration token required' });
+      if (!d) {
+        d = { id, number: nextDeviceNumber++, name: `Device ${nextDeviceNumber - 1}`, token: crypto.randomBytes(24).toString('hex'), lastSeen: Date.now() };
+        devices.set(id, d);
+      }
+      d.lastSeen = Date.now();
+      return send(res, 200, { id: d.id, name: d.name, token: d.token, online: true });
+    }
+    const heartbeatMatch = url.pathname.match(/^\/api\/devices\/([a-f0-9-]{16,64})\/heartbeat$/i);
+    if (req.method === 'POST' && heartbeatMatch) {
+      const d = devices.get(heartbeatMatch[1]);
+      if (!d || !tokenEq(d.token, req.headers['x-device-token'] || '')) return send(res, 403, { error: 'device authorization failed' });
+      d.lastSeen = Date.now();
+      return send(res, 200, { ok: true, online: true });
+    }
     if (req.method === 'GET' && url.pathname === '/ice') return send(res, 200, { iceServers: iceServers() });
 
     if (req.method === 'POST' && url.pathname === '/room') {
@@ -80,8 +114,9 @@ const server = http.createServer(async (req, res) => {
       if (recent.length >= 20) return send(res, 429, { error: 'too many wrong codes, wait a few minutes' });
       const room = rooms.get(code);
       if (!room) { recent.push(now); fails.set(addr, recent); return send(res, 404, { error: 'unknown code' }); }
-      if (room.viewer) return send(res, 409, { error: 'someone is already viewing' });
-      room.viewer = newSide(); room.last = now;
+      if (room.viewer && now - (room.viewer.lastSeen || room.last) <= 45 * 1000) return send(res, 409, { error: 'someone is already viewing' });
+      if (room.viewer) room.viewer = null;
+      room.viewer = newSide(); room.viewer.lastSeen = now; room.last = now;
       push(room.host, { type: 'peer-joined' });
       return send(res, 200, { token: room.viewer.token });
     }
@@ -91,6 +126,7 @@ const server = http.createServer(async (req, res) => {
     const me = room && who(room, token);
     if (!room || !me) return send(res, 403, { error: 'forbidden' });
     room.last = Date.now();
+    room[me].lastSeen = room.last;
     const other = me === 'host' ? room.viewer : room.host;
 
     if (req.method === 'POST' && parts[2] === 'send') {

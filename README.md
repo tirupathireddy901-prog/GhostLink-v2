@@ -141,3 +141,14 @@ Open `http://127.0.0.1:8080` on the same phone to test the controller page. This
 - **Connects but no video:** check the target phone's screen-capture notification and server health. A TURN relay may be required by the network.
 - **Video works but touches do nothing:** enable GhostLink in Accessibility settings on Phone 1.
 - **Sharing stops after reboot:** expected Android behavior. Open GhostLink, approve a new screen-capture session, and share a new code.
+
+
+## GhostLink device dashboard (incremental v2.1 prototype)
+
+- Android registers a stable installation identity with the signaling server and refreshes its online heartbeat while the app is open.
+- The web dashboard lists registered devices and online/offline presence. Device identifiers and registration tokens are not displayed in the browser.
+- The dashboard is currently presence-only. It does not provide an unauthenticated route to a phone's screen or touch controls. Existing v2 code-based sharing remains available until owner-approved device sessions are implemented.
+- Presence is stored in server memory and resets when the Render service restarts; device labels may be reassigned after a restart. Use a persistent database in a later release.
+- A device is considered offline after 75 seconds without a heartbeat.
+
+Run server tests with `cd server && npm test`.

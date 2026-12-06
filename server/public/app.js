@@ -3,6 +3,28 @@
   const codeEl = $('code'), connectBtn = $('connect'), message = $('message');
   const state = $('state'), joinPanel = $('joinPanel'), viewerPanel = $('viewerPanel');
   const video = $('screen'), overlay = $('overlay');
+  const deviceList = $('deviceList'), deviceMessage = $('deviceMessage');
+  async function refreshDevices() {
+    try {
+      const r = await fetch('/api/devices', { cache: 'no-store' });
+      if (!r.ok) throw new Error(`Server error ${r.status}`);
+      const data = await r.json();
+      deviceList.replaceChildren();
+      const devices = data.devices || [];
+      if (!devices.length) { deviceMessage.textContent = 'No phones registered yet. Open GhostLink on a phone and start the app.'; return; }
+      deviceMessage.textContent = `${devices.length} registered device${devices.length === 1 ? '' : 's'}`;
+      for (const d of devices) {
+        const item = document.createElement('div'); item.className = 'device-item';
+        const info = document.createElement('div');
+        const name = document.createElement('strong'); name.textContent = d.name;
+        const meta = document.createElement('small'); meta.textContent = d.online ? 'Online' : 'Offline';
+        const dot = document.createElement('span'); dot.className = `device-dot ${d.online ? 'online' : 'offline'}`;
+        info.append(name, meta); item.append(dot, info); deviceList.append(item);
+      }
+    } catch (e) { deviceMessage.textContent = `Could not load devices: ${e.message}`; }
+  }
+  $('refreshDevices').addEventListener('click', refreshDevices);
+  refreshDevices(); setInterval(refreshDevices, 15000);
   let room = '', token = '', pc = null, dc = null, polling = false, closed = false;
   let pendingIce = [], remoteReady = false, pointer = null, downAt = 0;
 
@@ -113,5 +135,9 @@
   connectBtn.addEventListener('click', connect);
   codeEl.addEventListener('input', () => { codeEl.value = codeEl.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g,'').slice(0,9); });
   $('disconnect').addEventListener('click', () => cleanup(true));
-  window.addEventListener('beforeunload', () => { polling = false; if (pc) pc.close(); });
+  window.addEventListener('beforeunload', () => {
+    polling = false;
+    if (room && token) { try { fetch(`/room/${room}`, { method: 'DELETE', headers: { 'X-Token': token }, keepalive: true }); } catch (_) {} }
+    if (pc) pc.close();
+  });
 })();

@@ -11,6 +11,12 @@ server.listen(0, async () => {
     const page = await fetch(base + '/'); assert.equal(page.status, 200); assert((await page.text()).includes('GhostLink'));
     const script = await fetch(base + '/app.js'); assert.equal(script.status, 200); assert((await script.text()).includes('RTCPeerConnection'));
     const health = await j('GET', '/health'); assert.equal(health.body.ok, true);
+    const installId = '12345678-1234-1234-1234-123456789abc';
+    const registered = await j('POST', '/api/devices/register', { installationId: installId });
+    assert.equal(registered.status, 200); assert.equal(registered.body.name, 'Device 1');
+    const listed = await j('GET', '/api/devices'); assert.equal(listed.body.devices.length, 1); assert.equal(listed.body.devices[0].online, true);
+    const hb = await fetch(base + `/api/devices/${installId}/heartbeat`, { method: 'POST', headers: { 'X-Device-Token': registered.body.token } });
+    assert.equal(hb.status, 200);
     const ice = await j('GET', '/ice'); assert(ice.body.iceServers[0].urls.length);
     const host = (await j('POST', '/room', {})).body; assert.equal(host.code.length, 9);
     assert.equal((await j('POST', '/room/WRONG1234/join', {})).status, 404);
