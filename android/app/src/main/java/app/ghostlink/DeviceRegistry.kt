@@ -2,6 +2,7 @@ package app.ghostlink
 
 import android.content.Context
 import org.json.JSONObject
+import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
@@ -46,5 +47,29 @@ object DeviceRegistry {
         } finally {
             conn.disconnect()
         }
+    }
+
+    fun listDevices(base: String): String {
+        val conn = (URL(base.trimEnd('/') + "/api/devices").openConnection() as HttpURLConnection)
+        try {
+            conn.requestMethod = "GET"
+            conn.connectTimeout = 10000
+            conn.readTimeout = 10000
+            conn.setRequestProperty("Accept", "application/json")
+            val status = conn.responseCode
+            val text = (if (status in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() } ?: ""
+            if (status !in 200..299) throw IllegalStateException("Device list unavailable ($status)")
+            val devices = JSONObject(text).optJSONArray("devices") ?: JSONArray()
+            if (devices.length() == 0) return "No registered phones yet. Open GhostLink on another phone."
+            return (0 until devices.length()).joinToString("\n") { index ->
+                val d = devices.getJSONObject(index)
+                val name = d.optString("name", "Device")
+                val online = d.optBoolean("online", false)
+                val seen = d.optLong("lastSeen", 0L)
+                val age = if (seen > 0) ((System.currentTimeMillis() - seen).coerceAtLeast(0) / 1000) else 0
+                "$name  •  ${if (online) "ONLINE" else "OFFLINE"}${if (online) "" else "  •  last seen ${age}s ago"}"
+            }
+        } finally { conn.disconnect() }
     }
 }

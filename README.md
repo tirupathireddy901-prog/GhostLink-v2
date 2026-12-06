@@ -152,3 +152,16 @@ Open `http://127.0.0.1:8080` on the same phone to test the controller page. This
 - A device is considered offline after 75 seconds without a heartbeat.
 
 Run server tests with `cd server && npm test`.
+
+
+## v2.1.1 clean dashboard update
+
+The Android home screen now includes a **My Devices** panel that fetches the same presence directory as the web dashboard. It lists registered device names and online/offline state. This directory is presence-only: it does not grant screen viewing or remote-control permission. Existing owner-approved screen-sharing continues to use the temporary room code flow.
+
+### Build
+
+Run the Android workflow from GitHub Actions, or from the `android` directory with Gradle: `./gradlew assembleDebug`. The APK output is `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+### Deploy server
+
+Deploy the repository root using the existing Render configuration. The server requires Node.js 18+.

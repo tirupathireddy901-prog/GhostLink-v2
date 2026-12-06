@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var code: TextView
     private lateinit var deviceStatus: TextView
+    private lateinit var deviceList: TextView
     @Volatile private var directoryRunning = false
     private var directoryThread: Thread? = null
 
@@ -68,6 +69,7 @@ class MainActivity : Activity() {
         codeInput = field("Code of the other phone").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS }
         status = label("Not sharing", 13f, Color.parseColor("#9a9a9a"))
         deviceStatus = label("Device dashboard: waiting for registration", 12f, Color.parseColor("#8a8a8a"))
+        deviceList = label("No devices loaded yet", 14f, Color.WHITE)
         code = label("", 30f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
 
         val col = LinearLayout(this).apply {
@@ -76,6 +78,7 @@ class MainActivity : Activity() {
             addView(label("GhostLink", 26f, Color.WHITE, true))
             addView(label("See and control a phone over the internet", 13f, Color.parseColor("#8a8a8a")))
             addView(deviceStatus, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(card(label("MY DEVICES", 11f, Color.parseColor("#8a8a8a"), true), deviceList, button("Refresh devices", false) { refreshDeviceList() }), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
             addView(card(label("SERVER", 11f, Color.parseColor("#8a8a8a"), true), server), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
             addView(card(
                 label("SHARE THIS PHONE", 11f, Color.parseColor("#8a8a8a"), true),
@@ -156,7 +159,7 @@ class MainActivity : Activity() {
             while (directoryRunning) {
                 try {
                     val name = DeviceRegistry.heartbeat(this, base)
-                    runOnUiThread { deviceStatus.text = "$name • dashboard presence active" }
+                    runOnUiThread { deviceStatus.text = "$name • dashboard presence active"; refreshDeviceList() }
                 } catch (e: Exception) {
                     runOnUiThread { deviceStatus.text = "Dashboard registration waiting for server" }
                 }
@@ -164,6 +167,19 @@ class MainActivity : Activity() {
             }
             directoryRunning = false
         }.apply { name = "GhostLink-device-heartbeat"; start() }
+    }
+
+    private fun refreshDeviceList() {
+        val base = getSharedPreferences("ghostlink", Context.MODE_PRIVATE).getString("server", "") ?: ""
+        if (!base.startsWith("https://")) { deviceList.text = "Set the HTTPS server address first."; return }
+        Thread {
+            try {
+                val result = DeviceRegistry.listDevices(base)
+                runOnUiThread { deviceList.text = result }
+            } catch (e: Exception) {
+                runOnUiThread { deviceList.text = "Could not load devices. Check the server connection." }
+            }
+        }.start()
     }
 
     private fun show(text: String) {
