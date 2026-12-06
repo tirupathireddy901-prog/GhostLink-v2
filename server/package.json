@@ -1,0 +1,9 @@
+{
+  "name": "ghostlink-signaling",
+  "version": "2.0.0",
+  "private": true,
+  "description": "GhostLink WebRTC signaling server and browser controller",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "engines": { "node": ">=18" }
+}

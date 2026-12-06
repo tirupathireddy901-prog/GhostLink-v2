@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090d18"><title>GhostLink Web Controller</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header><div class="mark">G</div><div><h1>GhostLink</h1><p>Secure remote support controller</p></div><span id="state" class="pill">Not connected</span></header>
+    <section class="panel" id="joinPanel">
+      <h2>Connect to a phone</h2><p>Enter the temporary sharing code shown on the phone you own or have permission to support.</p>
+      <label for="code">9-character sharing code</label><input id="code" maxlength="9" autocomplete="one-time-code" placeholder="ABC 234 XYZ">
+      <button id="connect">Connect</button><p class="hint" id="message" role="status"></p>
+    </section>
+    <section class="panel viewer hidden" id="viewerPanel">
+      <div class="screen-wrap"><video id="screen" autoplay playsinline muted></video><div id="overlay">Waiting for the phone's screen…</div></div>
+      <div class="controls"><button data-command="back" class="secondary">Back</button><button data-command="home" class="secondary">Home</button><button data-command="recents" class="secondary">Recents</button><button id="disconnect" class="danger">Disconnect</button></div>
+      <p class="hint">Tap, hold, and drag on the screen to send touch gestures. The target phone displays an active sharing notification.</p>
+    </section>
+    <footer>Screen sharing requires the phone owner's approval. Android-protected screens and restricted actions cannot be remotely accessed.</footer>
+  </main>
+  <script src="/app.js" defer></script>
+</body></html>

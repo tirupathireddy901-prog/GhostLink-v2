@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">GhostLink</string>
+    <string name="a11y_desc">Lets the person viewing this phone (with your pairing code) tap, swipe and press Back / Home. Used only while you are sharing your screen.</string>
+</resources>
